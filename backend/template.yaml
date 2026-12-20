@@ -1,0 +1,286 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Kaksha Rooms - one room per class for teacher, students, parents and AI agents.
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-pro-v1:0
+    Description: Bedrock model or inference-profile ID used by all agents (Converse API).
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    # CodeUri is the backend root so agents/prompts/*.md ships with the code.
+    CodeUri: .
+    MemorySize: 512
+    Timeout: 15
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref AppTable
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        AUDIO_BUCKET: !Ref AudioBucket
+
+Resources:
+  AppTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  # Private bucket for Polly voice notes; parents get short-lived presigned URLs.
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-audio
+            Status: Enabled
+            ExpirationInDays: 90
+
+  # ---------- static frontend: private S3 + CloudFront (OAC) ----------
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SiteOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-site-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Kaksha Rooms frontend
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200   # includes India edge locations
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # AWS managed CachingOptimized
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub ${SiteBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+        MaxAge: 600
+
+  # One shared role: table CRUD + Bedrock Converse + Polly + logs.
+  AppFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: app-access
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Table
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:BatchWriteItem
+                  - dynamodb:BatchGetItem
+                Resource: !GetAtt AppTable.Arn
+              - Sid: Bedrock
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  # Foundation models in any region (cross-region inference profiles route across US regions).
+                  - arn:aws:bedrock:*::foundation-model/*
+                  - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*
+              - Sid: Polly
+                Effect: Allow
+                Action: polly:SynthesizeSpeech
+                Resource: "*"   # Polly has no resource-level permissions
+              - Sid: AudioNotes
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub ${AudioBucket.Arn}/*
+
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.health.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Events:
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/health" }
+
+  RoomsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.rooms.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Events:
+        GetRoom:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}" }
+        GetScores:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}/students/{studentId}/scores" }
+
+  MarksFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.marks.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Timeout: 29   # runs the Progress Agent per student; HTTP API caps at 30s
+      Events:
+        UploadTest:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/rooms/{roomId}/tests" }
+
+  UpdatesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.updates.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Timeout: 29   # redraft calls Bedrock
+      Events:
+        Redraft:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/rooms/{roomId}/updates/{updateId}/redraft" }
+        ListUpdates:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}/updates" }
+        Approve:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/rooms/{roomId}/updates/{updateId}/approve" }
+        Reject:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/rooms/{roomId}/updates/{updateId}/reject" }
+
+  ParentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.parent.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Events:
+        Feed:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}/parent/{parentId}/feed" }
+
+  DoubtsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.doubts.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Timeout: 29
+      Events:
+        AskDoubt:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/rooms/{roomId}/doubts" }
+        ListDoubts:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}/doubts" }
+
+  InsightsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.insights.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Timeout: 29
+      Events:
+        Regenerate:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/rooms/{roomId}/insights" }
+        GetLatest:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}/insights" }
+
+  ActivityFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.activity.handler
+      Role: !GetAtt AppFunctionRole.Arn
+      Events:
+        Activity:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/rooms/{roomId}/activity" }
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the HTTP API
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  TableName:
+    Description: DynamoDB single table
+    Value: !Ref AppTable
+  SiteUrl:
+    Description: Public URL of the frontend
+    Value: !Sub https://${SiteDistribution.DomainName}
+  SiteBucketName:
+    Value: !Ref SiteBucket
+  DistributionId:
+    Value: !Ref SiteDistribution

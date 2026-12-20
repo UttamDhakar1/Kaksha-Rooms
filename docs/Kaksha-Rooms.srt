@@ -1,0 +1,239 @@
+1
+00:00:00,000 --> 00:00:03,081
+Kabir scored twenty-seven out of sixty.
+
+2
+00:00:03,081 --> 00:00:05,875
+What should his parents do tonight?
+
+3
+00:00:05,875 --> 00:00:08,191
+That’s the question behind Kaksha Rooms,
+
+4
+00:00:08,191 --> 00:00:10,708
+a shared space for a coaching class.
+
+5
+00:00:10,708 --> 00:00:14,625
+Let’s join Meera, who teaches physics to four students.
+
+6
+00:00:14,625 --> 00:00:17,880
+She’s just graded a test on rotational motion.
+
+7
+00:00:17,880 --> 00:00:22,000
+Her spreadsheet already has each student’s marks by topic.
+
+8
+00:00:22,000 --> 00:00:25,333
+She uploads the marks once for the whole class.
+
+9
+00:00:25,333 --> 00:00:27,719
+The Progress Agent uses Amazon Bedrock
+
+10
+00:00:27,719 --> 00:00:30,625
+to read each student’s last three tests.
+
+11
+00:00:30,625 --> 00:00:34,875
+Four drafts are ready, in the languages each family prefers.
+
+12
+00:00:34,875 --> 00:00:39,291
+All four are pending. Parents can’t see these drafts.
+
+13
+00:00:39,291 --> 00:00:41,427
+Here’s Kabir’s update in Hindi.
+
+14
+00:00:41,427 --> 00:00:42,894
+His score has dropped,
+
+15
+00:00:42,894 --> 00:00:45,916
+and the draft suggests working on torque.
+
+16
+00:00:45,916 --> 00:00:47,853
+Meera adds a specific task.
+
+17
+00:00:47,853 --> 00:00:50,369
+Solve two torque problems at home today,
+
+18
+00:00:50,369 --> 00:00:52,333
+and show her the work.
+
+19
+00:00:52,333 --> 00:00:55,805
+She keeps the voice note checked and approves her edit.
+
+20
+00:00:55,805 --> 00:00:59,083
+The backend checks for approval before sharing it.
+
+21
+00:00:59,083 --> 00:01:01,142
+For another family, she can switch
+
+22
+00:01:01,142 --> 00:01:04,333
+from English to Hindi and ask for a fresh draft.
+
+23
+00:01:04,333 --> 00:01:07,666
+Now let’s switch to Gurpreet, Kabir’s mother.
+
+24
+00:01:07,666 --> 00:01:10,631
+On her phone, she can read Meera’s approved update,
+
+25
+00:01:10,631 --> 00:01:12,583
+or listen to it in Hindi.
+
+26
+00:01:12,583 --> 00:01:14,239
+“Today, Kabir should solve
+
+27
+00:01:14,239 --> 00:01:17,125
+two torque problems at home and show me.”
+
+28
+00:01:17,125 --> 00:01:20,184
+The chart shows how Kabir’s scores have changed.
+
+29
+00:01:20,184 --> 00:01:23,375
+The note gives them something to try tonight.
+
+30
+00:01:23,375 --> 00:01:25,424
+Meanwhile, Diya has a question.
+
+31
+00:01:25,424 --> 00:01:28,228
+Her doubts are visible to her and her teacher,
+
+32
+00:01:28,228 --> 00:01:30,708
+and stay out of the parent feed.
+
+33
+00:01:30,708 --> 00:01:32,378
+She asks why there’s a speed
+
+34
+00:01:32,378 --> 00:01:35,333
+where a car needs no friction on a banked road.
+
+35
+00:01:35,333 --> 00:01:37,767
+The Doubt Agent starts with a hint.
+
+36
+00:01:37,767 --> 00:01:41,041
+Which force keeps the car moving in a circle?
+
+37
+00:01:41,041 --> 00:01:42,940
+When Diya asks for more help,
+
+38
+00:01:42,940 --> 00:01:46,166
+it walks her through the equations, step by step.
+
+39
+00:01:46,166 --> 00:01:49,201
+Her score chart includes a dashed target curve.
+
+40
+00:01:49,201 --> 00:01:52,329
+It’s a synthetic profile, so she can track progress
+
+41
+00:01:52,329 --> 00:01:55,125
+without comparing herself to a classmate.
+
+42
+00:01:55,125 --> 00:01:56,546
+Back in Meera’s view,
+
+43
+00:01:56,546 --> 00:02:00,083
+Class Insights brings the doubts and topic scores together.
+
+44
+00:02:00,083 --> 00:02:03,004
+The class averaged sixty-six percent on friction,
+
+45
+00:02:03,004 --> 00:02:04,793
+with three questions about it.
+
+46
+00:02:04,793 --> 00:02:06,620
+Meera can start tomorrow’s lesson
+
+47
+00:02:06,620 --> 00:02:09,416
+with a quick quiz on friction direction.
+
+48
+00:02:09,416 --> 00:02:11,787
+The activity feed shows who drafted,
+
+49
+00:02:11,787 --> 00:02:14,250
+edited, and approved each update.
+
+50
+00:02:14,250 --> 00:02:16,820
+CloudFront serves the app from S3.
+
+51
+00:02:16,820 --> 00:02:19,387
+API Gateway routes requests to Lambda,
+
+52
+00:02:19,387 --> 00:02:22,333
+and DynamoDB stores the room history.
+
+53
+00:02:22,333 --> 00:02:25,053
+Bedrock powers the three learning agents.
+
+54
+00:02:25,053 --> 00:02:28,385
+After approval, Amazon Polly creates the voice note,
+
+55
+00:02:28,385 --> 00:02:30,875
+stored in a private S3 bucket.
+
+56
+00:02:30,875 --> 00:02:34,081
+That’s Kaksha Rooms. The teacher makes the call,
+
+57
+00:02:34,081 --> 00:02:37,125
+and every family gets a clear next step.
+
+58
+00:02:37,125 --> 00:02:39,671
+We used synthetic data for this demo.
+
+59
+00:02:39,671 --> 00:02:42,432
+Next, we want to pilot with coaching centres
+
+60
+00:02:42,432 --> 00:02:46,708
+and deliver approved updates through WhatsApp.

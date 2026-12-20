@@ -1,0 +1,16 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "kaksha-rooms"
+
+[default.build.parameters]
+cached = true
+
+[default.deploy.parameters]
+region = "us-east-1"
+resolve_s3 = true
+s3_prefix = "kaksha-rooms"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+fail_on_empty_changeset = false
+parameter_overrides = "BedrockModelId=\"amazon.nova-pro-v1:0\""

@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Noto Sans Devanagari", sans-serif;
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-900: #134e4a;
+  --color-frost: #eef6fb;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
+
+/* subtle winter accent: faint frost gradient behind the header */
+.frost {
+  background-image: radial-gradient(1200px 200px at 10% -60px, #dbeefa 0%, transparent 70%),
+    radial-gradient(900px 180px at 90% -80px, #e0f2f1 0%, transparent 70%);
+}
