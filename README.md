@@ -6,7 +6,7 @@ share the same context. Agents do the work, the teacher approves, and parents fi
 Built for Winter Hacks 2026 (AWS × WeMakeDevs).
 
 - Live demo: [Kaksha Rooms](https://d1ugtn1q2y3ctw.cloudfront.net/)
-- Demo video: [Video](https://drive.google.com/file/d/1xmQGjDMo3gVm3xOuWW9UUW-G3kqmo0A0/view?usp=sharing)
+- Demo video: [Video](https://www.youtube.com/watch?v=FMpDg_iLG94)
 
 ---
 
